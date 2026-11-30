@@ -73,4 +73,15 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
     List<java.time.Instant> findCreationTimes(
             @org.springframework.data.repository.query.Param("start") java.time.Instant start,
             @org.springframework.data.repository.query.Param("end") java.time.Instant end);
+
+    interface PhotoUpload {
+        Instant getCreatedAt();
+        Long getSizeBytes();
+    }
+
+    @Query("select p.createdAt as createdAt, p.sizeBytes as sizeBytes from ReportPhoto p"
+            + " where p.createdAt >= :start and p.createdAt < :end")
+    List<PhotoUpload> findPhotoUploads(
+            @org.springframework.data.repository.query.Param("start") Instant start,
+            @org.springframework.data.repository.query.Param("end") Instant end);
 }

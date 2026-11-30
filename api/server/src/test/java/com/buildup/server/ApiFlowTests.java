@@ -125,6 +125,23 @@ class ApiFlowTests {
         assertThat(send("GET", site, worker, null).body()).containsEntry("archived", false);
     }
 
+    @Test
+    void 운영_추이는_시스템_관리자에게만_일별_집계를_제공한다() throws Exception {
+        String system = token("sys@buildup.kr");
+        String range = "?start=2099-01-01&end=2099-01-03";
+        String photos = "/api/system/photo-activity" + range;
+        String materials = "/api/system/material-activity" + range;
+        assertThat(send("GET", photos, worker, null).status()).isEqualTo(403);
+        assertThat(send("GET", materials, admin, null).status()).isEqualTo(403);
+        var photoRows = send("GET", photos, system, null);
+        assertThat(photoRows.status()).isEqualTo(200);
+        assertThat(photoRows.list()).hasSize(2);
+        assertThat((Map<?, ?>) photoRows.list().get(0)).isEqualTo(Map.of("date", "2099-01-01", "count", 0, "bytes", 0));
+        var materialRows = send("GET", materials, system, null);
+        assertThat(materialRows.status()).isEqualTo(200);
+        assertThat(materialRows.list()).hasSize(2);
+    }
+
     // ---------- 로그인 ----------
 
     @Test

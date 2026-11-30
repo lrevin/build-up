@@ -24,6 +24,11 @@ public interface MaterialRequestRepository extends JpaRepository<MaterialRequest
 
     long countByStatus(String status);
 
+    @Query("select m.createdAt from MaterialRequest m where m.createdAt >= :start and m.createdAt < :end")
+    List<java.time.Instant> findCreationTimes(
+            @org.springframework.data.repository.query.Param("start") java.time.Instant start,
+            @org.springframework.data.repository.query.Param("end") java.time.Instant end);
+
     @Query("select m from MaterialRequest m where m.site.id = :siteId")
     List<MaterialRequest> findAllBySiteId(Long siteId);
 }

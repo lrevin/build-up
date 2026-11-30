@@ -160,16 +160,49 @@ public class SystemService {
     @Transactional(readOnly = true)
     public List<DailyReports> reportActivity(Long userId, java.time.LocalDate start, java.time.LocalDate end) {
         requireSystem(userId);
-        long days = java.time.temporal.ChronoUnit.DAYS.between(start, end);
-        if (days < 1 || days > 366) {
-            throw ApiException.badRequest("조회 범위는 최대 366일입니다.");
-        }
+        return dailyActivity(start, end, reports::findCreationTimes);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DailyReports> materialActivity(Long userId, java.time.LocalDate start, java.time.LocalDate end) {
+        requireSystem(userId);
+        return dailyActivity(start, end, materials::findCreationTimes);
+    }
+
+    private List<DailyReports> dailyActivity(java.time.LocalDate start, java.time.LocalDate end,
+            java.util.function.BiFunction<Instant, Instant, List<Instant>> findCreationTimes) {
+        validateActivityPeriod(start, end);
         var counts = new java.util.HashMap<java.time.LocalDate, Long>();
-        reports.findCreationTimes(start.atStartOfDay(Times.SEOUL).toInstant(),
+        findCreationTimes.apply(start.atStartOfDay(Times.SEOUL).toInstant(),
                 end.atStartOfDay(Times.SEOUL).toInstant()).forEach(at ->
                     counts.merge(at.atZone(Times.SEOUL).toLocalDate(), 1L, Long::sum));
         return start.datesUntil(end)
                 .map(day -> new DailyReports(day.toString(), counts.getOrDefault(day, 0L))).toList();
+    }
+
+    private void validateActivityPeriod(java.time.LocalDate start, java.time.LocalDate end) {
+        long days = java.time.temporal.ChronoUnit.DAYS.between(start, end);
+        if (days < 1 || days > 366) {
+            throw ApiException.badRequest("조회 범위는 최대 366일입니다.");
+        }
+    }
+
+    public record DailyPhotos(String date, long count, long bytes) {}
+
+    @Transactional(readOnly = true)
+    public List<DailyPhotos> photoActivity(Long userId, java.time.LocalDate start, java.time.LocalDate end) {
+        requireSystem(userId);
+        validateActivityPeriod(start, end);
+        var totals = new java.util.HashMap<java.time.LocalDate, DailyPhotos>();
+        for (var photo : reports.findPhotoUploads(start.atStartOfDay(Times.SEOUL).toInstant(),
+                end.atStartOfDay(Times.SEOUL).toInstant())) {
+            var day = photo.getCreatedAt().atZone(Times.SEOUL).toLocalDate();
+            var previous = totals.getOrDefault(day, new DailyPhotos(day.toString(), 0, 0));
+            long bytes = photo.getSizeBytes() == null ? 0 : photo.getSizeBytes();
+            totals.put(day, new DailyPhotos(day.toString(), previous.count() + 1, previous.bytes() + bytes));
+        }
+        return start.datesUntil(end)
+                .map(day -> totals.getOrDefault(day, new DailyPhotos(day.toString(), 0, 0))).toList();
     }
 
     private SiteRow row(Site s) {

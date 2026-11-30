@@ -54,6 +54,18 @@ public class SystemController {
         return service.reportActivity(CurrentUser.id(), start, end);
     }
 
+    @GetMapping("/api/system/material-activity")
+    public List<SystemService.DailyReports> materialActivity(
+            @RequestParam java.time.LocalDate start, @RequestParam java.time.LocalDate end) {
+        return service.materialActivity(CurrentUser.id(), start, end);
+    }
+
+    @GetMapping("/api/system/photo-activity")
+    public List<SystemService.DailyPhotos> photoActivity(
+            @RequestParam java.time.LocalDate start, @RequestParam java.time.LocalDate end) {
+        return service.photoActivity(CurrentUser.id(), start, end);
+    }
+
     @PatchMapping("/api/system/sites/{siteId}/archive")
     public SiteRow archive(@PathVariable Long siteId, @RequestBody SystemService.ArchiveRequest request) {
         return service.setArchive(CurrentUser.id(), siteId, request);
