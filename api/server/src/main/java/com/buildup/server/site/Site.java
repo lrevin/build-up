@@ -165,6 +165,8 @@ public class Site {
     private boolean archiveOwner = true;
     @Column(nullable = false)
     private boolean archiveWorkers;
+    @Column(length = 1000)
+    private String archiveNotice;
 
     public boolean canView(User viewer) {
         Long userId = viewer.getId();

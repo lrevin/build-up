@@ -1,3 +1,4 @@
+import SiteArchiveNotice from '../../components/domain/SiteArchiveNotice';
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import PageHeader from '../../components/common/PageHeader';
@@ -91,6 +92,7 @@ export default function MySiteDetailPage() {
           </div>
         }
       />
+      <SiteArchiveNotice site={site} />
 
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="전체 진행률" value={formatPercent(site.overallProgress)} />

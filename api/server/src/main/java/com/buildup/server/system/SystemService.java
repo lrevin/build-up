@@ -71,7 +71,7 @@ public class SystemService {
             double overallProgress,
             long reportCount,
             String createdAt, String lastReportedAt, boolean archived,
-            boolean archiveHq, boolean archiveOwner, boolean archiveWorkers) {}
+            boolean archiveHq, boolean archiveOwner, boolean archiveWorkers, String archiveNotice) {}
 
     private void requireSystem(Long userId) {
         User u = users.findById(userId).orElseThrow(() -> ApiException.unauthorized("로그인이 필요합니다."));
@@ -137,13 +137,19 @@ public class SystemService {
                 .toList();
     }
 
-    public record ArchiveRequest(boolean archived, boolean archiveHq, boolean archiveOwner, boolean archiveWorkers) {}
+    public record ArchiveRequest(boolean archived, boolean archiveHq, boolean archiveOwner, boolean archiveWorkers,
+            String archiveNotice) {}
     public record DailyReports(String date, long count) {}
 
     @Transactional
     public SiteRow setArchive(Long userId, Long siteId, ArchiveRequest request) {
         requireSystem(userId);
         Site site = sites.findById(siteId).orElseThrow(() -> ApiException.notFound("현장을 찾을 수 없습니다."));
+        String notice = request.archiveNotice() == null ? "" : request.archiveNotice().strip();
+        if (request.archived() && (notice.isBlank() || notice.length() > 1000)) {
+            throw ApiException.badRequest("비활성화 공지를 1~1,000자로 입력해 주세요.");
+        }
+        site.setArchiveNotice(request.archived() ? notice : null);
         site.setArchived(request.archived());
         site.setArchiveHq(request.archiveHq());
         site.setArchiveOwner(request.archiveOwner());
@@ -177,6 +183,6 @@ public class SystemService {
                 s.overallProgress(),
                 reports.countBySiteId(s.getId()),
                 Times.iso(s.getCreatedAt()), Times.iso(s.getLastReportedAt()), s.isArchived(),
-                s.isArchiveHq(), s.isArchiveOwner(), s.isArchiveWorkers());
+                s.isArchiveHq(), s.isArchiveOwner(), s.isArchiveWorkers(), s.getArchiveNotice());
     }
 }

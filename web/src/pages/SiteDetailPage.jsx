@@ -1,3 +1,4 @@
+import SiteArchiveNotice from '../components/domain/SiteArchiveNotice';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader';
@@ -49,6 +50,7 @@ export default function SiteDetailPage() {
         subtitle={`${site.workType ?? '공사 종류 미입력'} · ${site.address} · 진행률 ${PROGRESS_MODE_LABEL[site.progressMode ?? 'manual']}`}
         right={<WorklogExport siteId={site.id} />}
       />
+      <SiteArchiveNotice site={site} />
 
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">
         <Stat label="전체 진행률" value={formatPercent(site.overallProgress)} />

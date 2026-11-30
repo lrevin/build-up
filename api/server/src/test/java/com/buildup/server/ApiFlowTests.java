@@ -96,7 +96,10 @@ class ApiFlowTests {
         String system = token("sys@buildup.kr");
         String site = "/api/sites/" + firstSiteId(worker);
         String archive = "/api/system/sites/" + firstSiteId(worker) + "/archive";
-        var archiveForHq = Map.of("archived", true, "archiveHq", true, "archiveOwner", false, "archiveWorkers", false);
+        var archiveForHq = Map.of("archived", true, "archiveHq", true, "archiveOwner", false, "archiveWorkers", false,
+                "archiveNotice", "현장 점검 중입니다.");
+        assertThat(send("PATCH", archive, system, Map.of("archived", true, "archiveNotice", "  ")).status())
+                .isEqualTo(400);
         var restore = Map.of("archived", false, "archiveHq", true, "archiveOwner", true, "archiveWorkers", false);
         assertThat(send("PATCH", archive, admin, archiveForHq).status()).isEqualTo(403);
         assertThat(send("GET", "/api/system/report-activity?start=2026-11-01&end=2026-12-01", system, null).list())
@@ -105,10 +108,12 @@ class ApiFlowTests {
             assertThat(send("PATCH", archive, system, archiveForHq).body()).containsEntry("archived", true);
             assertThat(send("GET", site, worker, null).status()).isEqualTo(403);
             assertThat(send("GET", site, admin, null).status()).isEqualTo(403);
-            assertThat(send("GET", site, hq, null).body()).containsEntry("archived", true);
+            assertThat(send("GET", site, hq, null).body()).containsEntry("archived", true)
+                    .containsEntry("archiveNotice", "현장 점검 중입니다.");
             assertThat(send("GET", site + "/reports", hq, null).status()).isEqualTo(200);
             assertThat(send("PATCH", archive, system,
-                    Map.of("archived", true, "archiveHq", false, "archiveOwner", true, "archiveWorkers", true))
+                    Map.of("archived", true, "archiveHq", false, "archiveOwner", true, "archiveWorkers", true,
+                            "archiveNotice", "기록을 확인해 주세요."))
                     .status()).isEqualTo(200);
             assertThat(send("GET", site, worker, null).body()).containsEntry("archived", true);
             assertThat(send("GET", site, hq, null).status()).isEqualTo(403);

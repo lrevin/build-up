@@ -118,7 +118,7 @@ public class SiteService {
                 s.getLongitude(),
                 mode(s),
                 processes(s),
-                materials(s), s.isArchived());
+                materials(s), s.isArchived(), s.isArchived() ? s.getArchiveNotice() : null);
     }
 
     /** 현장 자재 재고(남은 양) */
@@ -396,6 +396,7 @@ public class SiteService {
         site.setArchiveHq(true);
         site.setArchiveOwner(false);
         site.setArchiveWorkers(false);
+        site.setArchiveNotice("현장이 비활성화되어 기존 기록만 조회할 수 있습니다.");
     }
 
     @Transactional

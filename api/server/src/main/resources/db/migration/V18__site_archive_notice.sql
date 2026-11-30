@@ -1,0 +1,1 @@
+ALTER TABLE sites ADD COLUMN archive_notice VARCHAR(1000) NULL;

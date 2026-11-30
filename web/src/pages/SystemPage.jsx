@@ -46,7 +46,12 @@ function ReportTrend() {
     label: period === 'year' ? Number(key.slice(5, 7)) + '월' : key.slice(5).replace('-', '/'),
   }));
   const maximum = Math.max(1, ...points.map((point) => point.count));
-  const x = (i) => (i + 0.5) * 600 / points.length;
+  const slots = period === 'year' ? 12 : Math.round((end - start) / 86400000);
+  const x = (i) => 12 + 576 * i / (slots - 1);
+  const axisLabel = (index) => period === 'year' ? (index + 1) + '월'
+    : dayKey(new Date(start.getTime() + index * 86400000)).slice(5).replace('-', '/');
+  const ticks = slots <= 12 ? Array.from({ length: slots }, (_, i) => i)
+    : [0, 6, 13, 20, slots - 1];
   const y = (count) => 130 - count * 110 / maximum;
   return <section className={surface}>
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -67,7 +72,7 @@ function ReportTrend() {
           <path d="M0 20H600 M0 75H600 M0 130H600" stroke="#e5e7eb" fill="none" />
           <polyline points={points.map((point, i) => x(i) + ',' + y(point.count)).join(' ')} stroke="#a46e00" strokeWidth="2" vectorEffect="non-scaling-stroke" fill="none" />
         </svg>
-        {points.map((point, i) => <button key={point.label} type="button" className="relative min-w-0 flex-1"
+        {points.map((point, i) => <button key={point.label} type="button" className="absolute inset-y-0 -translate-x-1/2" style={{ left: x(i) / 6 + '%', width: 90 / slots + '%' }}
           aria-label={point.label + ' · ' + point.count + '건'} onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)}
           onFocus={() => setActive(i)} onBlur={() => setActive(null)} onClick={() => setActive(i)}>
           <span className="absolute left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#a46e00]" style={{ top: y(point.count) / 1.44 + '%' }} />
@@ -75,7 +80,9 @@ function ReportTrend() {
         {active != null && points[active] && <span role="tooltip" className="pointer-events-none absolute top-0 -translate-x-1/2 whitespace-nowrap rounded bg-ink-900 px-2 py-1 text-xs text-white"
           style={{ left: Math.max(10, Math.min(90, x(active) / 6)) + '%' }}>{points[active].label} · {points[active].count}건</span>}
       </div>
-      <div className="flex justify-between text-sm text-gray-500"><span>{points[0]?.label}</span><span>{points.length > 1 && points.at(-1)?.label}</span></div>
+      <div className="relative mt-1 h-5 text-xs text-gray-500">{ticks.map((i) =>
+        <span key={i} className={'absolute whitespace-nowrap ' + (i === 0 ? '' : i === slots - 1 ? '-translate-x-full' : '-translate-x-1/2') + (period === 'year' && i % 2 === 1 && i !== 11 ? ' hidden sm:inline' : '')}
+          style={{ left: x(i) / 6 + '%' }}>{axisLabel(i)}</span>)}</div>
     </>}
   </section>;
 }
@@ -90,9 +97,11 @@ function ManagerDialog({ selection, page, onClose }) {
   const isSite = page === 'sites';
   const [access, setAccess] = useState(() => Object.fromEntries(Object.keys(choices).map((key) => [key, item[key]])));
   const [confirm, setConfirm] = useState(null);
+  const [archiveNotice, setArchiveNotice] = useState(item.archiveNotice ?? '');
+  const noticeMissing = !archiveNotice.trim();
   const client = useQueryClient();
   const mutation = useMutation({
-    mutationFn: (value) => isSite ? http.patch('/system/sites/' + item.id + '/archive', { ...access, archived: value })
+    mutationFn: (value) => isSite ? http.patch('/system/sites/' + item.id + '/archive', { ...access, archived: value, archiveNotice: value ? archiveNotice.trim() : null })
       : http.patch('/system/users/' + item.id, { disabled: value }),
     onSuccess: () => { client.invalidateQueries({ queryKey: ['system'] }); onClose('변경사항을 저장했습니다.'); },
   });
@@ -111,15 +120,19 @@ function ManagerDialog({ selection, page, onClose }) {
       <div className="flex flex-wrap gap-2">{Object.entries(choices).map(([key, label]) =>
         <button key={key} className={'rounded-full border px-3 py-1.5 text-sm ' + (access[key] ? 'border-green-400 bg-green-50 text-green-800' : 'border-line bg-canvas text-gray-600')}
           aria-pressed={Boolean(access[key])} onClick={() => setAccess({ ...access, [key]: !access[key] })}>{label}</button>)}</div>
+      <label className="mt-4 block text-sm font-bold">비활성화 공지 내용
+        <textarea required maxLength={1000} rows={3} className="mt-2 block w-full rounded-lg border border-line p-2 font-normal"
+          value={archiveNotice} onChange={(event) => setArchiveNotice(event.target.value)} placeholder="현장을 열람하는 사용자에게 표시할 공지" />
+      </label>
     </fieldset>}
     {confirm && <p className="mt-4 text-sm" role="status">{confirm.label}하시겠습니까?</p>}
     {mutation.isError && <p className="mt-3 text-sm text-red-700" role="alert">{mutation.error.message}</p>}
     <div className="mt-5 flex flex-wrap justify-end gap-2">
       <button className={button} disabled={mutation.isPending} onClick={() => onClose()}>닫기</button>
-      {confirm ? <button className={primary} disabled={mutation.isPending} onClick={() => mutation.mutate(confirm.value)}>확인</button>
+      {confirm ? <button className={primary} disabled={mutation.isPending || (isSite && confirm.value && noticeMissing)} onClick={() => mutation.mutate(confirm.value)}>확인</button>
         : editing && (isSite ? <>
           {item.archived && <button className={button} onClick={() => setConfirm({ label: '현장 활성화', value: false })}>현장 활성화</button>}
-          <button className={primary} onClick={() => setConfirm({ label: item.archived ? '접근 권한 저장' : '현장 비활성화', value: true })}>{item.archived ? '접근 권한 저장' : '현장 비활성화'}</button>
+          <button className={primary} disabled={noticeMissing} onClick={() => setConfirm({ label: item.archived ? '접근 권한 저장' : '현장 비활성화', value: true })}>{item.archived ? '접근 권한 저장' : '현장 비활성화'}</button>
         </> : item.role !== 'system' && <button className={primary} onClick={() => setConfirm({ label: item.disabled ? '사용 재개' : '사용 중지', value: !item.disabled })}>{item.disabled ? '사용 재개' : '사용 중지'}</button>)}
     </div>
   </dialog>;
