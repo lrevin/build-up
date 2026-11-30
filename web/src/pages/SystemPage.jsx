@@ -10,6 +10,7 @@ const choices = { archiveHq: '본사 매니저', archiveOwner: '현장 관리자
 const get = (path, params) => http.get('/system' + path, { params }).then(({ data }) => data);
 const dayKey = (date) => date.toISOString().slice(0, 10);
 const day = (y, m, d) => new Date(Date.UTC(y, m, d));
+const firstReportDate = day(2026, 9, 1);
 const today = () => new Date(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date()) + 'T00:00:00Z');
 const dateLabel = (value) => value ? new Date(value).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' }) : '—';
 const surface = 'rounded-xl border border-line bg-white p-5';
@@ -30,7 +31,9 @@ function ReportTrend() {
   const [period, setPeriod] = useState('year');
   const [offset, setOffset] = useState(0);
   const [active, setActive] = useState(null);
-  const [start, end] = range(period, offset);
+  const [periodStart, end] = range(period, offset);
+  const start = new Date(Math.max(periodStart.getTime(), firstReportDate.getTime()));
+  const canGoBack = range(period, offset - 1)[1] > firstReportDate;
   const query = useQuery({
     queryKey: ['system', 'report-activity', dayKey(start), dayKey(end)],
     queryFn: () => get('/report-activity', { start: dayKey(start), end: dayKey(end) }),
@@ -47,10 +50,11 @@ function ReportTrend() {
   }));
   const maximum = Math.max(1, ...points.map((point) => point.count));
   const slots = period === 'year' ? 12 : Math.round((end - start) / 86400000);
+  const firstMonth = start.getUTCMonth();
   const x = (i) => 12 + 576 * i / (slots - 1);
   const axisLabel = (index) => period === 'year' ? (index + 1) + '월'
     : dayKey(new Date(start.getTime() + index * 86400000)).slice(5).replace('-', '/');
-  const ticks = slots <= 12 ? Array.from({ length: slots }, (_, i) => i)
+  const ticks = slots <= 12 ? Array.from({ length: slots }, (_, i) => i).filter((i) => period !== 'year' || i >= firstMonth)
     : [0, 6, 13, 20, slots - 1];
   const y = (count) => 130 - count * 110 / maximum;
   return <section className={surface}>
@@ -61,7 +65,7 @@ function ReportTrend() {
           onClick={() => { setPeriod(key); setOffset(0); setActive(null); }}>{label}</button>)}</div>
     </div>
     <div className="my-4 flex items-center justify-between gap-2">
-      <button className={button} aria-label="이전 기간" onClick={() => { setOffset(offset - 1); setActive(null); }}>‹</button>
+      <button className={button} aria-label="이전 기간" disabled={!canGoBack} onClick={() => { setOffset(offset - 1); setActive(null); }}>‹</button>
       <span>{dayKey(start)} ~ {dayKey(new Date(end.getTime() - 86400000))}</span>
       <button className={button} aria-label="다음 기간" disabled={offset === 0} onClick={() => { setOffset(offset + 1); setActive(null); }}>›</button>
     </div>
@@ -70,15 +74,15 @@ function ReportTrend() {
       <div className="relative mt-3 flex h-36 border-b border-line">
         <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 600 144" preserveAspectRatio="none" aria-hidden="true">
           <path d="M0 20H600 M0 75H600 M0 130H600" stroke="#e5e7eb" fill="none" />
-          <polyline points={points.map((point, i) => x(i) + ',' + y(point.count)).join(' ')} stroke="#a46e00" strokeWidth="2" vectorEffect="non-scaling-stroke" fill="none" />
+          <polyline points={points.map((point, i) => x(i + (period === 'year' ? firstMonth : 0)) + ',' + y(point.count)).join(' ')} stroke="#a46e00" strokeWidth="2" vectorEffect="non-scaling-stroke" fill="none" />
         </svg>
-        {points.map((point, i) => <button key={point.label} type="button" className="absolute inset-y-0 -translate-x-1/2" style={{ left: x(i) / 6 + '%', width: 90 / slots + '%' }}
+        {points.map((point, i) => <button key={point.label} type="button" className="absolute inset-y-0 -translate-x-1/2" style={{ left: x(i + (period === 'year' ? firstMonth : 0)) / 6 + '%', width: 90 / slots + '%' }}
           aria-label={point.label + ' · ' + point.count + '건'} onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)}
           onFocus={() => setActive(i)} onBlur={() => setActive(null)} onClick={() => setActive(i)}>
           <span className="absolute left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#a46e00]" style={{ top: y(point.count) / 1.44 + '%' }} />
         </button>)}
         {active != null && points[active] && <span role="tooltip" className="pointer-events-none absolute top-0 -translate-x-1/2 whitespace-nowrap rounded bg-ink-900 px-2 py-1 text-xs text-white"
-          style={{ left: Math.max(10, Math.min(90, x(active) / 6)) + '%' }}>{points[active].label} · {points[active].count}건</span>}
+          style={{ left: Math.max(10, Math.min(90, x(active + (period === 'year' ? firstMonth : 0)) / 6)) + '%' }}>{points[active].label} · {points[active].count}건</span>}
       </div>
       <div className="relative mt-1 h-5 text-xs text-gray-500">{ticks.map((i) =>
         <span key={i} className={'absolute whitespace-nowrap ' + (i === 0 ? '' : i === slots - 1 ? '-translate-x-full' : '-translate-x-1/2') + (period === 'year' && i % 2 === 1 && i !== 11 ? ' hidden sm:inline' : '')}
