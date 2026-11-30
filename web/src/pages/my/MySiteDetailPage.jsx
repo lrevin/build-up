@@ -71,7 +71,7 @@ export default function MySiteDetailPage() {
         <Icon name="left" size={14} /> 내 현장
       </Link>
       <PageHeader
-        title={site.name}
+        title={site.name + (site.archived ? ' · 비활성 현장' : '')}
         subtitle={`${site.workType ?? '공사 종류 미입력'} · ${site.address} · 진행률 ${PROGRESS_MODE_LABEL[site.progressMode ?? 'manual']}`}
         right={
           <div className="flex flex-wrap items-center gap-2">

@@ -91,6 +91,35 @@ class ApiFlowTests {
         hq = token("hq@buildup.kr");
     }
 
+    @Test
+    void 시스템_관리자만_현장을_보관하고_열람_역할을_설정한다() throws Exception {
+        String system = token("sys@buildup.kr");
+        String site = "/api/sites/" + firstSiteId(worker);
+        String archive = "/api/system/sites/" + firstSiteId(worker) + "/archive";
+        var archiveForHq = Map.of("archived", true, "archiveHq", true, "archiveOwner", false, "archiveWorkers", false);
+        var restore = Map.of("archived", false, "archiveHq", true, "archiveOwner", true, "archiveWorkers", false);
+        assertThat(send("PATCH", archive, admin, archiveForHq).status()).isEqualTo(403);
+        assertThat(send("GET", "/api/system/report-activity?start=2026-11-01&end=2026-12-01", system, null).list())
+                .hasSize(30);
+        try {
+            assertThat(send("PATCH", archive, system, archiveForHq).body()).containsEntry("archived", true);
+            assertThat(send("GET", site, worker, null).status()).isEqualTo(403);
+            assertThat(send("GET", site, admin, null).status()).isEqualTo(403);
+            assertThat(send("GET", site, hq, null).body()).containsEntry("archived", true);
+            assertThat(send("GET", site + "/reports", hq, null).status()).isEqualTo(200);
+            assertThat(send("PATCH", archive, system,
+                    Map.of("archived", true, "archiveHq", false, "archiveOwner", true, "archiveWorkers", true))
+                    .status()).isEqualTo(200);
+            assertThat(send("GET", site, worker, null).body()).containsEntry("archived", true);
+            assertThat(send("GET", site, hq, null).status()).isEqualTo(403);
+            assertThat(send("PUT", site + "/location", admin, Map.of("latitude", 37.0, "longitude", 127.0))
+                    .status()).isEqualTo(403);
+        } finally {
+            assertThat(send("PATCH", archive, system, restore).status()).isEqualTo(200);
+        }
+        assertThat(send("GET", site, worker, null).body()).containsEntry("archived", false);
+    }
+
     // ---------- 로그인 ----------
 
     @Test

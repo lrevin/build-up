@@ -157,6 +157,32 @@ public class Site {
         return Math.round(sum / total * 10) / 10.0;
     }
 
+    @Column(nullable = false)
+    private boolean archived;
+    @Column(nullable = false)
+    private boolean archiveHq = true;
+    @Column(nullable = false)
+    private boolean archiveOwner = true;
+    @Column(nullable = false)
+    private boolean archiveWorkers;
+
+    public boolean canView(User viewer) {
+        Long userId = viewer.getId();
+        if (!archived) {
+            return hasMember(userId) || isHqOf(viewer);
+        }
+        if (isOwner(userId)) {
+            return archiveOwner;
+        }
+        return (archiveHq && isHqManagerOf(viewer)) || (archiveWorkers && hasMember(userId));
+    }
+
+    public void requireActive() {
+        if (archived) {
+            throw com.buildup.server.common.ApiException.forbidden("비활성 현장은 조회만 할 수 있습니다.");
+        }
+    }
+
     public boolean hasMember(Long userId) {
         return members.stream().anyMatch(m -> m.getUser().getId().equals(userId));
     }

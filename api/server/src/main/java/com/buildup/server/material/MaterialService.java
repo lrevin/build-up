@@ -187,7 +187,7 @@ public class MaterialService {
     private MaterialRequest find(Long userId, Long requestId) {
         MaterialRequest m = materials.findById(requestId)
                 .orElseThrow(() -> ApiException.notFound("자재 요청을 찾을 수 없습니다."));
-        sites.viewableSite(userId, m.getSite().getId());
+        sites.viewableSite(userId, m.getSite().getId()).requireActive();
         return m;
     }
 }

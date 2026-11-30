@@ -55,7 +55,7 @@ export default function SitesPage() {
                       // 키보드로도 열 수 있게(Tab으로 이동 → Enter)
                       tabIndex={0}
                       role="link"
-                      aria-label={`${s.name} 현장 상세`}
+                      aria-label={`${s.name}{s.archived && ' · 비활성 현장'} 현장 상세`}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();

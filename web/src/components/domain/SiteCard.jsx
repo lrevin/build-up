@@ -19,7 +19,7 @@ export default function SiteCard({ site, selected = false, onSelect }) {
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-[13px] font-bold text-gray-900">{site.name}</p>
+          <p className="truncate text-[13px] font-bold text-gray-900">{site.name}{site.archived && ' · 비활성 현장'}</p>
           <p className="truncate text-[11px] text-gray-500">{site.workType ?? '공사 종류 미입력'}
             {site.progressMode === PROGRESS_MODE.AUTO && ' · 공정 자동 계산'}
           </p>

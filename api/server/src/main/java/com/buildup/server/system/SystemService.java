@@ -70,7 +70,8 @@ public class SystemService {
             int memberCount,
             double overallProgress,
             long reportCount,
-            String createdAt) {}
+            String createdAt, String lastReportedAt, boolean archived,
+            boolean archiveHq, boolean archiveOwner, boolean archiveWorkers) {}
 
     private void requireSystem(Long userId) {
         User u = users.findById(userId).orElseThrow(() -> ApiException.unauthorized("로그인이 필요합니다."));
@@ -136,6 +137,35 @@ public class SystemService {
                 .toList();
     }
 
+    public record ArchiveRequest(boolean archived, boolean archiveHq, boolean archiveOwner, boolean archiveWorkers) {}
+    public record DailyReports(String date, long count) {}
+
+    @Transactional
+    public SiteRow setArchive(Long userId, Long siteId, ArchiveRequest request) {
+        requireSystem(userId);
+        Site site = sites.findById(siteId).orElseThrow(() -> ApiException.notFound("현장을 찾을 수 없습니다."));
+        site.setArchived(request.archived());
+        site.setArchiveHq(request.archiveHq());
+        site.setArchiveOwner(request.archiveOwner());
+        site.setArchiveWorkers(request.archiveWorkers());
+        return row(site);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DailyReports> reportActivity(Long userId, java.time.LocalDate start, java.time.LocalDate end) {
+        requireSystem(userId);
+        long days = java.time.temporal.ChronoUnit.DAYS.between(start, end);
+        if (days < 1 || days > 366) {
+            throw ApiException.badRequest("조회 범위는 최대 366일입니다.");
+        }
+        var counts = new java.util.HashMap<java.time.LocalDate, Long>();
+        reports.findCreationTimes(start.atStartOfDay(Times.SEOUL).toInstant(),
+                end.atStartOfDay(Times.SEOUL).toInstant()).forEach(at ->
+                    counts.merge(at.atZone(Times.SEOUL).toLocalDate(), 1L, Long::sum));
+        return start.datesUntil(end)
+                .map(day -> new DailyReports(day.toString(), counts.getOrDefault(day, 0L))).toList();
+    }
+
     private SiteRow row(Site s) {
         return new SiteRow(
                 String.valueOf(s.getId()),
@@ -146,6 +176,7 @@ public class SystemService {
                 s.getMembers().size(),
                 s.overallProgress(),
                 reports.countBySiteId(s.getId()),
-                Times.iso(s.getCreatedAt()));
+                Times.iso(s.getCreatedAt()), Times.iso(s.getLastReportedAt()), s.isArchived(),
+                s.isArchiveHq(), s.isArchiveOwner(), s.isArchiveWorkers());
     }
 }

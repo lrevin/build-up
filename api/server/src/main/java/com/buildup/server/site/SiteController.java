@@ -72,7 +72,7 @@ public class SiteController {
 
     @DeleteMapping("/{siteId}")
     public Map<String, Boolean> delete(@PathVariable Long siteId) {
-        service.delete(CurrentUser.id(), siteId);
+        service.archiveOwned(CurrentUser.id(), siteId);
         return Map.of("ok", true);
     }
 

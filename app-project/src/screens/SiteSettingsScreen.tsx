@@ -238,8 +238,8 @@ export default function SiteSettingsScreen({
   const onDelete = async () => {
     const ok = await dialog.confirm({
       icon: 'danger',
-      title: '현장을 삭제할까요?',
-      message: `'${loaded?.name}'의 보고 이력과 참여자 정보가 모두 삭제되며 되돌릴 수 없어요.`,
+      title: '현장을 비활성화할까요?',
+      message: `'${loaded?.name}'의 보고 이력과 참여자 정보는 보관되며, 연결된 본사 관리자만 기록을 조회할 수 있어요.`,
       confirmText: '삭제',
       danger: true,
     });
@@ -249,7 +249,7 @@ export default function SiteSettingsScreen({
     setDeleting(true);
     try {
       await deleteSite(siteId);
-      dialog.toast('현장을 삭제했어요');
+      dialog.toast('현장을 비활성화했어요');
       navigation.popTo('Sites');
     } catch (e) {
       dialog.notice({
@@ -389,7 +389,7 @@ export default function SiteSettingsScreen({
             <View style={styles.danger}>
               <Text style={styles.dangerTitle}>현장 삭제</Text>
               <Text style={styles.dangerDesc}>
-                보고 이력과 참여자 정보가 모두 삭제되며 되돌릴 수 없어요.
+                보고 이력과 참여자 정보는 보관되며, 연결된 본사 관리자만 기록을 조회할 수 있어요.
               </Text>
               <Pressable
                 style={styles.dangerBtn}
@@ -401,7 +401,7 @@ export default function SiteSettingsScreen({
                 ) : (
                   <>
                     <Trash2 size={16} color={colors.danger} />
-                    <Text style={styles.dangerBtnText}>이 현장 삭제</Text>
+                    <Text style={styles.dangerBtnText}>이 현장 비활성화</Text>
                   </>
                 )}
               </Pressable>

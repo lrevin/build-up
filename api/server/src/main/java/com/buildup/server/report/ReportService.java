@@ -44,8 +44,8 @@ public class ReportService {
 
     /** 작성자는 수정 가능, (작성자 또는 현장 관리자) + 현장의 가장 최근 보고만 삭제 가능 */
     private ReportDto toDto(Report r, User viewer, boolean isLatest, Overall ov) {
-        boolean isAuthor = r.getAuthor().getId().equals(viewer.getId());
-        boolean canDelete = isLatest && (isAuthor || r.getSite().isOwner(viewer.getId()));
+        boolean isAuthor = !r.getSite().isArchived() && r.getAuthor().getId().equals(viewer.getId());
+        boolean canDelete = isLatest && !r.getSite().isArchived() && (isAuthor || r.getSite().isOwner(viewer.getId()));
         return ReportDto.of(r, ov.of(r), isAuthor, canDelete, canReview(r, viewer));
     }
 
@@ -127,7 +127,7 @@ public class ReportService {
      * - 현장 관리자(총관리자) 보고: 연결된 본사의 관리자(본사 없는 현장이면 제출할 때 바로 승인)
      */
     private static boolean canReview(Report r, User viewer) {
-        if (!Report.PENDING.equals(r.status()) || r.getAuthor().getId().equals(viewer.getId())) {
+        if (r.getSite().isArchived() || !Report.PENDING.equals(r.status()) || r.getAuthor().getId().equals(viewer.getId())) {
             return false;
         }
         Site site = r.getSite();
@@ -441,7 +441,7 @@ public class ReportService {
     @Transactional
     public ReportDto review(Long userId, Long reportId, String status, String comment) {
         Report r = reports.findById(reportId).orElseThrow(() -> ApiException.notFound("보고를 찾을 수 없습니다."));
-        sites.viewableSite(userId, r.getSite().getId());
+        sites.viewableSite(userId, r.getSite().getId()).requireActive();
         User viewer = viewer(userId);
         String next = status == null ? "" : status;
         if (!Report.APPROVED.equals(next) && !Report.REVISION.equals(next)) {

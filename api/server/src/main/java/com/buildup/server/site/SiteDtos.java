@@ -29,7 +29,7 @@ public final class SiteDtos {
             Double longitude,
             String progressMode,
             List<ProcessDto> processes,
-            List<SiteMaterialDto> materials) {}
+            List<SiteMaterialDto> materials, boolean archived) {}
 
     /** 현장 자재 재고 한 줄: 남은 양 */
     public record SiteMaterialDto(String name, double quantity, String unit, String updatedAt) {}
@@ -51,7 +51,7 @@ public final class SiteDtos {
             String hqName,
             int pendingMaterials,
             int pendingReviews,
-            String progressMode) {}
+            String progressMode, boolean archived) {}
 
     /** 코드 입력 후 참여 전 미리보기 */
     public record SitePreviewDto(

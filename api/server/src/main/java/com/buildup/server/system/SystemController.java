@@ -47,4 +47,15 @@ public class SystemController {
     public List<SiteRow> sites() {
         return service.sites(CurrentUser.id());
     }
+
+    @GetMapping("/api/system/report-activity")
+    public List<SystemService.DailyReports> reportActivity(
+            @RequestParam java.time.LocalDate start, @RequestParam java.time.LocalDate end) {
+        return service.reportActivity(CurrentUser.id(), start, end);
+    }
+
+    @PatchMapping("/api/system/sites/{siteId}/archive")
+    public SiteRow archive(@PathVariable Long siteId, @RequestBody SystemService.ArchiveRequest request) {
+        return service.setArchive(CurrentUser.id(), siteId, request);
+    }
 }

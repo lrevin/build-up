@@ -68,4 +68,9 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
 
     @Query("select r from Report r where r.site.id = :siteId")
     List<Report> findAllBySiteId(Long siteId);
+
+    @org.springframework.data.jpa.repository.Query("select r.createdAt from Report r where r.createdAt >= :start and r.createdAt < :end")
+    List<java.time.Instant> findCreationTimes(
+            @org.springframework.data.repository.query.Param("start") java.time.Instant start,
+            @org.springframework.data.repository.query.Param("end") java.time.Instant end);
 }

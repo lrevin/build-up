@@ -63,6 +63,7 @@ public class SiteService {
     /** 참여한 현장만 접근 가능 */
     public Site memberSite(Long userId, Long siteId) {
         Site site = sites.findById(siteId).orElseThrow(() -> ApiException.notFound("현장을 찾을 수 없습니다."));
+        site.requireActive();
         if (!site.hasMember(userId)) {
             throw ApiException.forbidden("참여하지 않은 현장입니다.");
         }
@@ -72,7 +73,7 @@ public class SiteService {
     /** 조회만: 참여자 또는 이 현장이 연결된 본사의 관계자 */
     public Site viewableSite(Long userId, Long siteId) {
         Site site = sites.findById(siteId).orElseThrow(() -> ApiException.notFound("현장을 찾을 수 없습니다."));
-        if (!site.hasMember(userId) && !site.isHqOf(user(userId))) {
+        if (!site.canView(user(userId))) {
             throw ApiException.forbidden("볼 수 있는 현장이 아닙니다.");
         }
         return site;
@@ -107,7 +108,7 @@ public class SiteService {
                 s.getAddress(),
                 String.valueOf(s.getOwner().getId()),
                 s.getOwner().getName(),
-                s.isOwner(userId) ? s.getCode() : null,
+                s.isOwner(userId) && !s.isArchived() ? s.getCode() : null,
                 s.getMembers().size(),
                 s.overallProgress(),
                 s.getWorkType(),
@@ -117,7 +118,7 @@ public class SiteService {
                 s.getLongitude(),
                 mode(s),
                 processes(s),
-                materials(s));
+                materials(s), s.isArchived());
     }
 
     /** 현장 자재 재고(남은 양) */
@@ -217,7 +218,7 @@ public class SiteService {
                 // 대기 자재: 본사는 현장 관리자가 올린 것, 현장에서는 작업자가 올린 것(현장 관리자가 처리)
                 (int) materials.countPending(s.getId(), MaterialRequest.REQUESTED, forHq),
                 pendingReviews(s, userId, forHq),
-                mode(s));
+                mode(s), s.isArchived());
     }
 
     /** 내가 검토(승인·보완 요청)할 수 있는 대기 보고 수: 본사는 현장 관리자가 올린 보고, 현장 총관리자는 작업자 보고 */
@@ -250,7 +251,8 @@ public class SiteService {
 
     @Transactional(readOnly = true)
     public List<SiteSummaryDto> mySites(Long userId) {
-        return sites.findJoinedBy(userId).stream().map(s -> toSummary(s, userId)).toList();
+        User viewer = user(userId);
+        return sites.findJoinedBy(userId).stream().filter(s -> s.canView(viewer)).map(s -> toSummary(s, userId)).toList();
     }
 
     @Transactional(readOnly = true)
@@ -388,8 +390,20 @@ public class SiteService {
     }
 
     @Transactional
-    public void delete(Long userId, Long siteId) {
+    public void archiveOwned(Long userId, Long siteId) {
         Site site = ownedSite(userId, siteId, "현장을 삭제");
+        site.setArchived(true);
+        site.setArchiveHq(true);
+        site.setArchiveOwner(false);
+        site.setArchiveWorkers(false);
+    }
+
+    @Transactional
+    public void delete(Long userId, Long siteId) {
+        Site site = sites.findById(siteId).orElseThrow(() -> ApiException.notFound("현장을 찾을 수 없습니다."));
+        if (!site.isOwner(userId)) {
+            throw ApiException.forbidden("현장 관리자만 현장을 삭제할 수 있습니다.");
+        }
         List<Report> siteReports = reports.findAllBySiteId(siteId);
         siteReports.forEach(r -> files.deleteAfterCommit(r.photoFiles(), r.getFiles()));
         reports.deleteAll(siteReports);
@@ -439,6 +453,7 @@ public class SiteService {
     public SitePreviewDto preview(Long userId, String code) {
         Site s = byCode("site-code:" + userId, sites.findByCode(code),
                 "해당 코드의 현장을 찾을 수 없습니다.\n코드를 다시 확인해 주세요.");
+        s.requireActive();
         return new SitePreviewDto(
                 String.valueOf(s.getId()),
                 s.getName(),
@@ -454,6 +469,7 @@ public class SiteService {
             throw ApiException.forbidden("본사 관계자는 현장 관리자가 본사 코드로 연결한 현장을 볼 수 있어요.");
         }
         Site s = byCode("site-code:" + userId, sites.findByCode(code), "해당 코드의 현장을 찾을 수 없습니다.");
+        s.requireActive();
         if (!s.hasMember(userId)) {
             s.getMembers().add(new SiteMember(s, user(userId), Instant.now()));
         }

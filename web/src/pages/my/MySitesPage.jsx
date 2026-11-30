@@ -110,7 +110,7 @@ export default function MySitesPage() {
                       to={`/my/sites/${s.id}`}
                       className="block truncate text-[15px] font-bold text-gray-900 hover:underline"
                     >
-                      {s.name}
+                      {s.name}{s.archived && ' · 비활성 현장'}
                     </Link>
                     <p className="truncate text-[12px] text-gray-500">
                       {s.workType ?? '공사 종류 미입력'}

@@ -37,7 +37,7 @@ public final class MaterialDtos {
             boolean hq = site.isHqManagerOf(viewer);
             boolean linked = site.getCompany() != null;
             boolean author = m.getAuthor().getId().equals(viewer.getId());
-            boolean requested = MaterialRequest.REQUESTED.equals(m.getStatus());
+            boolean requested = !site.isArchived() && MaterialRequest.REQUESTED.equals(m.getStatus());
             // 보고 체계: 작업자 요청 → 현장 관리자가 처리, 현장 관리자 요청 → 본사가 처리
             boolean byOwner = site.isByOwner(m.getAuthor());
             return new Permissions(

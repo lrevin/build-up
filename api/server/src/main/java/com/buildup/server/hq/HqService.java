@@ -39,7 +39,9 @@ public class HqService {
     }
 
     private List<Site> linkedSites(Long userId) {
-        return sites.findByCompanyIdOrderById(company(userId).getId());
+        Company linked = company(userId);
+        User viewer = users.findById(userId).orElseThrow();
+        return sites.findByCompanyIdOrderById(linked.getId()).stream().filter(s -> s.canView(viewer)).toList();
     }
 
     @Transactional(readOnly = true)
